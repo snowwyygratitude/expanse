@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a night-sky toy box. One bright wooden board in the middle,
+   chunky coral pieces with faces, everything else stays dark and quiet. */
+:root {
+  color-scheme: dark;
+  --sky: #252d6b;
+  --sky-deep: #1a2052;
+  --panel: #323b85;
+  --ink: #141a44;
+  --cream: #fff1cf;
+  --mint: #6fcdb8;
+  --coral: #ff6a4d;
+  --star: #ffc93c;
+  --text: #f6f3ff;
+  --text-soft: #b9bfe8;
+  --display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  --body: "Nunito", "Avenir Next", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(120% 80% at 50% 0%, var(--sky) 0%, var(--sky-deep) 100%) var(--sky-deep);
+  color: var(--text);
+  font-family: var(--body);
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+button:focus-visible, a:focus-visible { outline: 4px solid var(--star); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+#app { height: 100%; max-width: 760px; margin: 0 auto; padding: 12px 16px 16px; display: flex; flex-direction: column; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+
+/* shared bits */
+.round-btn {
+  width: 56px; height: 56px; flex: none; border-radius: 50%;
+  background: var(--panel); display: grid; place-items: center;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.round-btn svg { width: 28px; height: 28px; }
+.bar { display: flex; align-items: center; gap: 12px; }
+.bar h1, .bar h2 { font-family: var(--display); font-weight: 400; margin: 0; flex: 1; letter-spacing: .5px; }
+.bar h1 { font-size: clamp(30px, 8vw, 44px); }
+.bar h2 { font-size: clamp(26px, 7vw, 38px); }
+.bar h1 span { color: var(--star); }
+.pc { display: block; width: 100%; height: 100%; overflow: visible; }
+.pc .b { fill: var(--coral); stroke: var(--ink); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+.pc .l { fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; }
+.pc .e { fill: var(--ink); }
+.star-shape { fill: var(--star); stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.star-shape.off { fill: var(--sky-deep); stroke: var(--sky-deep); }
+
+/* home */
+#home { overflow-y: auto; }
+.pieces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card {
+  background: var(--panel); border-radius: 22px; padding: 12px 8px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: 0 6px 0 var(--ink);
+}
+.card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.card .art { width: min(100%, 120px); aspect-ratio: 1; }
+.card .nm { font-family: var(--display); font-weight: 400; font-size: clamp(18px, 4.6vw, 24px); }
+.card .stars { display: flex; gap: 3px; }
+.card .stars svg { width: 20px; height: 20px; }
+.card.next .art { animation: bob 1.4s ease-in-out infinite; }
+.wide {
+  background: var(--mint); color: var(--ink); border-radius: 22px; padding: 10px 18px;
+  display: flex; align-items: center; gap: 14px; box-shadow: 0 6px 0 var(--ink); text-align: left;
+}
+.wide:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.wide .trio { display: flex; width: 132px; flex: none; }
+.wide .trio > div { width: 44px; height: 44px; }
+.wide .nm { font-family: var(--display); font-weight: 400; font-size: clamp(22px, 5.6vw, 28px); line-height: 1.1; }
+.wide small { display: block; font-family: var(--body); font-weight: 700; font-size: 14px; }
+.grown {
+  align-self: center; color: var(--text-soft); font-size: 15px; padding: 10px 16px;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+
+/* intro */
+#intro { align-items: center; justify-content: center; text-align: center; gap: 10px; }
+#intro .big { width: min(46vmin, 260px); aspect-ratio: 1; animation: bob 1.6s ease-in-out infinite; }
+#intro h2 { font-family: var(--display); font-weight: 400; font-size: clamp(40px, 11vw, 64px); margin: 0; }
+#intro p { margin: 0; font-size: clamp(18px, 4.6vw, 24px); max-width: 22ch; text-wrap: balance; color: var(--text-soft); }
+.go {
+  margin-top: 14px; width: 112px; height: 112px; border-radius: 50%;
+  background: var(--star); display: grid; place-items: center; box-shadow: 0 7px 0 var(--ink);
+}
+.go:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--ink); }
+.go svg { width: 54px; height: 54px; }
+#intro .back { position: absolute; top: 12px; left: 16px; }
+#intro { position: relative; }
+
+/* play */
+.pips { display: flex; gap: 6px; }
+.pips svg { width: 26px; height: 26px; }
+.boardwrap { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; position: relative; }
+.board {
+  --n: 4;
+  width: min(100cqw, 100cqh); aspect-ratio: 1; position: relative;
+  border-radius: 20px; overflow: hidden; border: 6px solid var(--ink); background: var(--ink);
+  box-shadow: 0 10px 0 var(--ink);
+}
+.cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
+.cell { position: relative; background: var(--cream); display: grid; place-items: center; }
+.cell.dk { background: var(--mint); }
+.cell.t::after {
+  content: ""; width: 30%; height: 30%; border-radius: 50%;
+  background: var(--ink); opacity: .3;
+}
+.cell.cap { box-shadow: inset 0 0 0 5px var(--coral); }
+.cell.cap::after { display: none; }
+.cell .treat { width: 62%; height: 62%; overflow: visible; }
+.cell.cap .treat { animation: pulse .8s ease-in-out infinite; }
+.cell .rock { width: 78%; height: 78%; }
+.rock path { fill: #8d94c0; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.rock .l { fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; }
+.cell.goal { background-image: repeating-linear-gradient(45deg, transparent 0 10px, rgba(255, 201, 60, .7) 10px 20px); }
+.piece {
+  position: absolute; width: calc(100% / var(--n)); height: calc(100% / var(--n));
+  left: 0; top: 0; padding: calc(7% / var(--n)); z-index: 2; pointer-events: none;
+  transition: left .34s cubic-bezier(.3, 1.3, .5, 1), top .34s cubic-bezier(.3, 1.3, .5, 1);
+  filter: drop-shadow(0 4px 0 rgba(20, 26, 68, .35));
+}
+.piece.hop { transition-duration: .2s; transition-timing-function: ease-in-out; }
+.piece.no { animation: shake .4s; }
+.piece.yes { animation: jump .45s; }
+.tip { margin: 0; text-align: center; color: var(--text-soft); font-size: 15px; line-height: 1.35; text-wrap: balance; min-height: 2.7em; }
+.tip b { color: var(--text); }
+
+.win {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(26, 32, 82, .78); z-index: 5;
+}
+.win .box { display: flex; flex-direction: column; align-items: center; gap: 18px; animation: popin .4s cubic-bezier(.3, 1.5, .5, 1); }
+.win .ws { display: flex; gap: 8px; }
+.win .ws svg { width: clamp(56px, 17vw, 92px); height: clamp(56px, 17vw, 92px); }
+.win .row { display: flex; gap: 18px; align-items: center; }
+.win .round-btn { width: 68px; height: 68px; }
+.win .go { margin: 0; }
+
+/* quiz */
+#quiz .ask { font-family: var(--display); font-weight: 400; font-size: clamp(30px, 8vw, 46px); text-align: center; margin: 0; text-wrap: balance; }
+#quiz .ask span { color: var(--star); }
+.choices { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-content: center; position: relative; }
+.choice { background: var(--panel); border-radius: 24px; padding: 10px; box-shadow: 0 6px 0 var(--ink); aspect-ratio: 3 / 4; display: grid; place-items: center; }
+.choice:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.choice.no { animation: shake .4s; opacity: .45; }
+.choice.yes { background: var(--mint); animation: jump .45s; }
+.choice > div { width: 100%; aspect-ratio: 1; }
+.dots { display: flex; justify-content: center; gap: 6px; }
+.dots svg { width: 30px; height: 30px; }
+
+/* grown-ups */
+#guide { overflow-y: auto; user-select: text; -webkit-user-select: text; font-weight: 500; }
+#guide .inner { max-width: 62ch; display: flex; flex-direction: column; gap: 14px; line-height: 1.5; font-size: 16px; }
+#guide h3 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 10px 0 0; color: var(--star); letter-spacing: .4px; }
+#guide p, #guide ul { margin: 0; }
+#guide ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+#guide b { font-weight: 800; }
+.sheet { display: flex; flex-direction: column; gap: 10px; }
+.sheet .rowp { display: grid; grid-template-columns: 56px 1fr 92px; gap: 12px; align-items: center; background: var(--panel); border-radius: 18px; padding: 10px 12px; }
+.sheet .rowp .art { width: 56px; height: 56px; }
+.sheet .rowp strong { font-family: var(--display); font-weight: 400; font-size: 20px; display: block; }
+.sheet .rowp span { font-size: 14.5px; line-height: 1.35; display: block; }
+.mini { display: grid; grid-template-columns: repeat(5, 1fr); width: 92px; height: 92px; border-radius: 8px; overflow: hidden; border: 3px solid var(--ink); }
+.mini i { background: var(--cream); display: grid; place-items: center; }
+.mini i.dk { background: var(--mint); }
+.mini i.m::after { content: ""; width: 44%; height: 44%; border-radius: 50%; background: var(--ink); opacity: .55; }
+.mini i.x::after { content: ""; width: 50%; height: 50%; border-radius: 50%; border: 3px solid var(--coral); }
+.mini i.p::after { content: ""; width: 70%; height: 70%; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
+
+/* confetti */
+.fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9; }
+.fx svg { position: absolute; width: 30px; height: 30px; left: var(--x); top: var(--y); animation: fly 1.1s ease-out forwards; }
+
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18) rotate(8deg); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-9%); } 75% { transform: translateX(9%); } }
+@keyframes jump { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-14%) scale(1.12); } }
+@keyframes popin { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes fly { from { transform: translate(0, 0) rotate(0) scale(.4); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-height: 560px) {
+  .tip { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section class="screen" id="home">
+    <div class="bar">
+      <h1>Little <span>Chess</span></h1>
+      <button class="round-btn" id="mute" aria-label="Sound on or off"></button>
+    </div>
+    <div class="pieces" id="cards"></div>
+    <button class="wide" id="quizBtn">
+      <div class="trio" id="trio"></div>
+      <div class="nm">Who is it?<small>A naming game</small></div>
+    </button>
+    <button class="grown" id="guideBtn">For grown-ups: how to play together</button>
+  </section>
+
+  <section class="screen" id="intro" hidden>
+    <button class="round-btn back" data-home aria-label="Back to all pieces"></button>
+    <div class="big" id="introArt"></div>
+    <h2 id="introName"></h2>
+    <p id="introLine"></p>
+    <button class="go" id="introGo" aria-label="Play"></button>
+  </section>
+
+  <section class="screen" id="play" hidden>
+    <div class="bar">
+      <button class="round-btn" data-home aria-label="Back to all pieces"></button>
+      <h2 id="playName"></h2>
+      <div class="pips" id="pips" aria-hidden="true"></div>
+      <button class="round-btn" id="sayAgain" aria-label="Say it again"></button>
+    </div>
+    <div class="boardwrap">
+      <div class="board" id="board">
+      <div class="cells" id="cells"></div>
+      <div class="piece" id="piece"></div>
+      <div class="win" id="win" hidden>
+        <div class="box">
+          <div class="ws" id="winStars"></div>
+          <div class="row">
+            <button class="round-btn" data-home aria-label="Back to all pieces"></button>
+            <button class="go" id="winNext" aria-label="Next board"></button>
+            <button class="round-btn" id="winAgain" aria-label="Play this one again"></button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+    <p class="tip" id="tip"></p>
+  </section>
+
+  <section class="screen" id="quiz" hidden>
+    <div class="bar">
+      <button class="round-btn" data-home aria-label="Back to all pieces"></button>
+      <div class="dots" id="quizDots" style="flex:1" aria-hidden="true"></div>
+      <button class="round-btn" id="quizSay" aria-label="Say it again"></button>
+    </div>
+    <p class="ask" id="ask"></p>
+    <div class="choices" id="choices"></div>
+    <p class="tip">Read the question out loud if the sound is off. A wrong tap just says that piece's name.</p>
+  </section>
+
+  <section class="screen" id="guide" hidden>
+    <div class="bar">
+      <button class="round-btn" data-home aria-label="Back to all pieces"></button>
+      <h2>For grown-ups</h2>
+    </div>
+    <div class="inner">
+      <p>You don't need to know chess. Chess has six kinds of pieces, and each one moves in its own way. This game teaches exactly that: the six names and the six ways of moving. That is the right amount of chess for a three-year-old, and it is the foundation for everything after.</p>
+      <h3>How to play together</h3>
+      <ul>
+        <li><b>Sit together and keep it short.</b> Five to ten minutes is plenty. Stop while it is still fun.</li>
+        <li><b>Go in order.</b> Rook, bishop, queen, king, knight, pawn. The wobbling piece on the home screen is the next one to try. Stay on one piece for days if your child likes it.</li>
+        <li><b>The dots show where the piece may go.</b> Your child taps a dot to move and tries to land on every star. On the third board of each piece the dots hide. Tapping the piece brings them back.</li>
+        <li><b>Say the words.</b> "The rook goes straight." "The bishop goes slanted." Saying it while it happens is what makes it stick.</li>
+        <li><b>There is no losing.</b> A wrong tap makes a soft sound and shows the dots again.</li>
+      </ul>
+      <h3>The six pieces</h3>
+      <div class="sheet" id="sheet"></div>
+      <h3>Three rules this game already follows</h3>
+      <ul>
+        <li><b>Taking.</b> A piece takes something by landing on its square. Here the stars stand in for the other side's pieces.</li>
+        <li><b>No jumping.</b> Pieces cannot pass through a rock or go past a star without stopping on it. The knight is the one exception and hops over anything.</li>
+        <li><b>The pawn's promotion.</b> A pawn that walks all the way to the far side turns into a queen.</li>
+      </ul>
+      <h3>What comes later</h3>
+      <p>A real game uses an 8 by 8 board with two teams of sixteen pieces, and you win by trapping the other king (checkmate). That is usually a goal for age five or six. When your child knows all six pieces here, a good next step is a real board: set out one piece and a few coins, and play this same star game by hand.</p>
+    </div>
+  </section>
+
+</div>
+<div class="fx" id="fx" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- pieces ----------
+  var ORDER = ['rook', 'bishop', 'queen', 'king', 'knight', 'pawn'];
+  var INFO = {
+    rook:   { name: 'Rook',   say: 'This is the rook. The rook goes straight.', line: 'The rook goes straight.',
+              tip: 'slides in straight lines: forward, back, left or right, as far as it likes.', sizes: [4, 5, 6] },
+    bishop: { name: 'Bishop', say: 'This is the bishop. The bishop goes slanted.', line: 'The bishop goes slanted.',
+              tip: 'slides corner to corner (diagonally), as far as it likes. It always stays on one colour.', sizes: [4, 5, 6] },
+    queen:  { name: 'Queen',  say: 'This is the queen. The queen goes any way she likes.', line: 'The queen goes any way she likes.',
+              tip: 'goes straight like the rook and slanted like the bishop. She is the strongest piece.', sizes: [4, 5, 6] },
+    king:   { name: 'King',   say: 'This is the king. The king takes one little step.', line: 'The king takes one little step.',
+              tip: 'moves one square in any direction. He is the most important piece: the whole game is about keeping him safe.', sizes: [3, 4, 5] },
+    knight: { name: 'Knight', say: 'This is the knight. The knight jumps like a horse.', line: 'The knight jumps like a horse.',
+              tip: 'jumps in an L: two squares straight, then one to the side. It is the only piece that hops over things.', sizes: [4, 5, 6] },
+    pawn:   { name: 'Pawn',   say: 'This is the pawn. The pawn walks forward.', line: 'The pawn walks forward.',
+              tip: 'walks one square forward. It takes one square slanted forward, never straight ahead. At the far side it turns into a queen.', sizes: [4, 5, 6] }
+  };
+
+  var BASE = '<rect class="b" x="24" y="78" width="52" height="13" rx="6"/>';
+  function face(x, y) {
+    return '<circle class="e" cx="' + (x - 6) + '" cy="' + y + '" r="3.2"/><circle class="e" cx="' + (x + 6) + '" cy="' + y + '" r="3.2"/>' +
+           '<path class="l" d="M' + (x - 5) + ' ' + (y + 7) + ' q5 5 10 0"/>';
+  }
+  var ART = {
+    pawn:   '<path class="b" d="M35 79 Q50 38 65 79 Z"/>' + BASE + '<circle class="b" cx="50" cy="34" r="17"/>' + face(50, 32),
+    rook:   '<rect class="b" x="33" y="40" width="34" height="40"/>' + BASE +
+            '<path class="b" d="M26 16 h11 v9 h8 v-9 h10 v9 h8 v-9 h11 v24 q0 4 -4 4 h-40 q-4 0 -4 -4 z"/>' + face(50, 58),
+    bishop: '<path class="b" d="M35 79 Q50 44 65 79 Z"/>' + BASE + '<circle class="b" cx="50" cy="11" r="5"/>' +
+            '<path class="b" d="M50 15 C68 31 67 52 50 58 C33 52 32 31 50 15 Z"/><path class="l" d="M57 25 L49 33"/>' + face(50, 42),
+    queen:  '<path class="b" d="M33 80 L24 36 L39 50 L50 26 L61 50 L76 36 L67 80 Z"/>' + BASE +
+            '<circle class="b" cx="24" cy="33" r="5"/><circle class="b" cx="50" cy="22" r="5"/><circle class="b" cx="76" cy="33" r="5"/>' + face(50, 62),
+    king:   '<path class="b" d="M46 6 h8 v8 h8 v8 h-8 v14 h-8 v-14 h-8 v-8 h8 z"/><path class="b" d="M33 80 L27 46 Q50 32 73 46 L67 80 Z"/>' + BASE + face(50, 60),
+    knight: '<path class="b" d="M34 80 C34 62 47 58 45 47 L33 52 C25 55 19 47 24 41 L42 21 L43 7 L55 16 C73 22 79 46 70 80 Z"/>' + BASE +
+            '<circle class="e" cx="43" cy="31" r="3.6"/><circle class="e" cx="27" cy="44" r="1.8"/>' +
+            '<path class="l" d="M61 26 C69 36 71 50 68 64"/>'
+  };
+  function art(type) { return '<svg class="pc" viewBox="13 1 74 94" aria-hidden="true">' + ART[type] + '</svg>'; }
+
+  function starPts() {
+    var p = [];
+    for (var i = 0; i < 10; i++) {
+      var r = i % 2 ? 20 : 44, a = Math.PI * (i / 5) - Math.PI / 2;
+      p.push((50 + r * Math.cos(a)).toFixed(1) + ',' + (52 + r * Math.sin(a)).toFixed(1));
+    }
+    return p.join(' ');
+  }
+  var STAR_PTS = starPts();
+  function star(cls) { return '<svg class="' + (cls || '') + '" viewBox="0 0 100 100" aria-hidden="true"><polygon class="star-shape" points="' + STAR_PTS + '"/></svg>'; }
+  function starOff() { return '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon class="star-shape off" points="' + STAR_PTS + '"/></svg>'; }
+  var ROCK = '<svg class="rock" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 78 C6 56 22 30 44 24 C70 16 94 44 88 76 C86 84 20 86 14 78 Z"/><path class="l" d="M40 40 q8 -6 16 -2 M62 54 q6 2 8 8"/></svg>';
+  var ICON = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5.5 9.5V21h13V9.5"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" fill="#141a44"/></svg>',
+    again: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></svg>',
+    say: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.8 6.2a8.5 8.5 0 0 1 0 11.6"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>'
+  };
+
+  // ---------- state ----------
+  var S = { stars: {}, muted: false };
+  var L = null;          // current level
+  var cur = { type: 'rook', stage: 0 };
+  var busy = false, revealed = false;
+  var quiz = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function load() {
+    try { var d = JSON.parse(localStorage.getItem('little-chess') || '{}'); if (d.stars) S.stars = d.stars; S.muted = !!d.muted; } catch (e) {}
+  }
+  function save() { try { localStorage.setItem('little-chess', JSON.stringify(S)); } catch (e) {} }
+
+  // ---------- sound and voice ----------
+  var ac = null;
+  function audio() {
+    if (S.muted) return null;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+    } catch (e) { ac = null; }
+    return ac;
+  }
+  function tone(freq, at, dur, kind, vol) {
+    var a = audio(); if (!a) return;
+    try {
+      var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at;
+      o.type = kind || 'sine'; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch (e) {}
+  }
+  var sfx = {
+    step: function () { tone(520, 0, 0.12, 'triangle'); },
+    yum: function () { tone(880, 0, 0.14); tone(1320, 0.09, 0.22); },
+    no: function () { tone(200, 0, 0.18, 'triangle', 0.12); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.12, 0.3); }); }
+  };
+  function speak(text) {
+    if (S.muted || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 0.88; u.pitch = 1.15;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  var CHEERS = ['Yay! You did it!', 'Great job!', 'Wow, all the stars!', 'Hooray!'];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  // ---------- chess rules ----------
+  var STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  var SLANT = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  var JUMPS = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+  function moves(type, pos, lv) {
+    var n = lv.n, r = Math.floor(pos / n), c = pos % n, out = [];
+    function ok(rr, cc) { return rr >= 0 && cc >= 0 && rr < n && cc < n && !lv.rocks.has(rr * n + cc); }
+    if (type === 'pawn') {
+      if (ok(r - 1, c) && !lv.treats.has((r - 1) * n + c)) out.push((r - 1) * n + c);
+      [-1, 1].forEach(function (d) { if (ok(r - 1, c + d) && lv.treats.has((r - 1) * n + c + d)) out.push((r - 1) * n + c + d); });
+      return out;
+    }
+    if (type === 'king' || type === 'knight') {
+      (type === 'king' ? STRAIGHT.concat(SLANT) : JUMPS).forEach(function (d) { if (ok(r + d[0], c + d[1])) out.push((r + d[0]) * n + c + d[1]); });
+      return out;
+    }
+    var dirs = type === 'rook' ? STRAIGHT : type === 'bishop' ? SLANT : STRAIGHT.concat(SLANT);
+    dirs.forEach(function (d) {
+      var rr = r + d[0], cc = c + d[1];
+      while (ok(rr, cc)) {
+        out.push(rr * n + cc);
+        if (lv.treats.has(rr * n + cc)) break;   // must stop to take it
+        rr += d[0]; cc += d[1];
+      }
+    });
+    return out;
+  }
+
+  // ---------- level builders ----------
+  function makeLevel(type, stage) {
+    var n = INFO[type].sizes[stage];
+    if (type === 'pawn') return pawnLevel(n, stage);
+    var nT = [3, 4, 5][stage], nR = stage === 2 ? (n >= 6 ? 5 : 3) : 0;
+    for (var tries = 0; tries < 300; tries++) {
+      var cells = shuffle(Array.from({ length: n * n }, function (_, i) { return i; }));
+      var lv = { n: n, type: type, pos: cells[0], rocks: new Set(cells.slice(1, 1 + nR)), treats: new Set(), goalRow: false };
+      var first = moves(type, lv.pos, lv);
+      if (!first.length) continue;
+      var seen = new Set([lv.pos]), q = [lv.pos];
+      while (q.length) { moves(type, q.shift(), lv).forEach(function (m) { if (!seen.has(m)) { seen.add(m); q.push(m); } }); }
+      seen.delete(lv.pos);
+      if (seen.size < nT) continue;
+      var one = pick(first);               // one star is always a single move away
+      seen.delete(one);
+      lv.treats = new Set([one].concat(shuffle(Array.from(seen)).slice(0, nT - 1)));
+      return lv;
+    }
+    return { n: n, type: type, pos: 0, rocks: new Set(), treats: new Set([n * n - 1, n - 1, n * (n - 1)]), goalRow: false };
+  }
+  function pawnLevel(n, stage) {
+    // Walk a path from the bottom row to the top. A slanted step puts a star there.
+    // From the second board on, a rock sits straight ahead of every slanted step,
+    // so taking the star is the only way forward.
+    var c = 1 + Math.floor(Math.random() * (n - 2)), r = n - 1;
+    var lv = { n: n, type: 'pawn', pos: r * n + c, rocks: new Set(), treats: new Set(), goalRow: true };
+    var maxCaps = stage === 0 ? 1 : n, caps = 0;
+    while (r > 0) {
+      var wantCap = caps < maxCaps && (Math.random() < 0.5 || (stage > 0 && caps === 0 && r <= 2) || (stage === 0 && caps === 0 && r === 2));
+      if (wantCap && r > 1) {
+        var d = c === 0 ? 1 : c === n - 1 ? -1 : (Math.random() < 0.5 ? 1 : -1);
+        if (stage > 0) lv.rocks.add((r - 1) * n + c);
+        c += d; lv.treats.add((r - 1) * n + c); caps++;
+      }
+      r--;
+    }
+    return lv;
+  }
+
+  // ---------- screens ----------
+  var SCREENS = ['home', 'intro', 'play', 'quiz', 'guide'];
+  function show(id) { SCREENS.forEach(function (s) { $(s).hidden = s !== id; }); }
+
+  function renderHome() {
+    var next = ORDER.find(function (t) { return (S.stars[t] || 0) < 3; });
+    $('cards').innerHTML = ORDER.map(function (t) {
+      var got = S.stars[t] || 0, st = '';
+      for (var i = 0; i < 3; i++) st += i < got ? star() : starOff();
+      return '<button class="card' + (t === next ? ' next' : '') + '" data-piece="' + t + '" aria-label="' + INFO[t].name + ', ' + got + ' of 3 stars">' +
+             '<div class="art">' + art(t) + '</div><div class="nm">' + INFO[t].name + '</div><div class="stars">' + st + '</div></button>';
+    }).join('');
+    $('mute').innerHTML = S.muted ? ICON.mute : ICON.say;
+    show('home');
+  }
+
+  function openIntro(type) {
+    cur.type = type;
+    cur.stage = Math.min(S.stars[type] || 0, 2);
+    $('introArt').innerHTML = art(type);
+    $('introName').textContent = INFO[type].name;
+    $('introLine').textContent = INFO[type].line;
+    show('intro');
+    speak(INFO[type].say);
+  }
+
+  // ---------- play ----------
+  function startLevel() {
+    L = makeLevel(cur.type, cur.stage);
+    busy = false; revealed = false;
+    $('win').hidden = true;
+    $('playName').textContent = INFO[cur.type].name;
+    var pips = '';
+    for (var i = 0; i < 3; i++) pips += i <= cur.stage ? star() : starOff();
+    $('pips').innerHTML = pips;
+    $('tip').innerHTML = '<b>The ' + INFO[cur.type].name.toLowerCase() + '</b> ' + INFO[cur.type].tip +
+      (cur.stage === 2 ? ' <b>Dots are hidden on this board.</b> Tap the piece to see them.' : '');
+    var b = $('board'), html = '';
+    b.style.setProperty('--n', L.n);
+    for (var k = 0; k < L.n * L.n; k++) {
+      var dk = (Math.floor(k / L.n) + k % L.n) % 2 === 1;
+      html += '<button class="cell' + (dk ? ' dk' : '') + '" data-k="' + k + '"></button>';
+    }
+    $('cells').innerHTML = html;
+    $('piece').innerHTML = art(L.type);
+    $('piece').className = 'piece';
+    place(L.pos);
+    paint();
+    show('play');
+  }
+  function place(k) {
+    var p = $('piece');
+    p.style.left = (k % L.n) * 100 / L.n + '%';
+    p.style.top = Math.floor(k / L.n) * 100 / L.n + '%';
+  }
+  function paint() {
+    var ms = busy ? [] : moves(L.type, L.pos, L);
+    var dots = cur.stage < 2 || revealed;
+    $('board').querySelectorAll('.cell').forEach(function (el) {
+      var k = +el.dataset.k, isT = L.treats.has(k), isR = L.rocks.has(k), can = ms.indexOf(k) >= 0;
+      el.className = 'cell' + ((Math.floor(k / L.n) + k % L.n) % 2 === 1 ? ' dk' : '') +
+        (can && dots ? (isT ? ' cap' : ' t') : '') + (L.goalRow && k < L.n ? ' goal' : '');
+      var want = isT ? 'treat' : isR ? 'rock' : '';
+      if (el.dataset.has !== want) { el.dataset.has = want; el.innerHTML = isT ? star('treat') : isR ? ROCK : ''; }
+      el.setAttribute('aria-label', (k === L.pos ? INFO[L.type].name : isT ? 'Star' : isR ? 'Rock' : 'Square') + (can ? ', can move here' : ''));
+    });
+  }
+  function flash(cls) {
+    var p = $('piece'); p.classList.remove('no', 'yes'); void p.offsetWidth; p.classList.add(cls);
+  }
+  function tapCell(k) {
+    if (busy || !L) return;
+    if (k === L.pos) { revealed = true; flash('yes'); speak(INFO[L.type].name); paint(); return; }
+    if (moves(L.type, L.pos, L).indexOf(k) < 0) { revealed = true; sfx.no(); flash('no'); paint(); return; }
+    busy = true; revealed = false; paint();
+    var p = $('piece'), n = L.n, from = L.pos;
+    var dr = Math.floor(k / n) - Math.floor(from / n), dc = k % n - from % n;
+    sfx.step();
+    if (L.type === 'knight') {              // show the L: long leg first, then the short one
+      var mid = Math.abs(dr) === 2 ? Math.floor(k / n) * n + from % n : Math.floor(from / n) * n + k % n;
+      p.classList.add('hop'); place(mid);
+      setTimeout(function () { place(k); }, 210);
+      setTimeout(function () { p.classList.remove('hop'); land(k); }, 440);
+    } else {
+      p.style.transitionDuration = Math.min(0.28 + 0.06 * Math.max(Math.abs(dr), Math.abs(dc)), 0.6) + 's';
+      place(k);
+      setTimeout(function () { land(k); }, 300 + 60 * Math.max(Math.abs(dr), Math.abs(dc)));
+    }
+  }
+  function land(k) {
+    L.pos = k;
+    if (L.treats.has(k)) { L.treats.delete(k); sfx.yum(); flash('yes'); burst($('piece'), 7); }
+    if (L.goalRow && k < L.n) {             // pawn reached the far side
+      L.type = 'queen';
+      $('piece').innerHTML = art('queen');
+      flash('yes');
+      speak('The pawn turned into a queen!');
+      return win(900);
+    }
+    if (!L.goalRow && L.treats.size === 0) return win(350);
+    busy = false;
+    if (!moves(L.type, L.pos, L).length) { startLevel(); return; }
+    paint();
+  }
+  function win(delay) {
+    paint();
+    S.stars[cur.type] = Math.max(S.stars[cur.type] || 0, cur.stage + 1);
+    save();
+    setTimeout(function () {
+      sfx.win(); burst($('board'), 26);
+      if (!L.goalRow) speak(pick(CHEERS));
+      var st = '';
+      for (var i = 0; i < 3; i++) st += i <= cur.stage ? star() : starOff();
+      $('winStars').innerHTML = st;
+      $('win').hidden = false;
+    }, delay);
+  }
+  function burst(el, count) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var r = el.getBoundingClientRect(), fx = $('fx');
+    for (var i = 0; i < count; i++) {
+      var s = document.createElement('div');
+      s.innerHTML = star();
+      var node = s.firstChild, a = Math.random() * Math.PI * 2, d = 70 + Math.random() * (count > 10 ? 260 : 90);
+      node.style.setProperty('--x', (r.left + r.width / 2 - 15) + 'px');
+      node.style.setProperty('--y', (r.top + r.height / 2 - 15) + 'px');
+      node.style.setProperty('--dx', Math.cos(a) * d + 'px');
+      node.style.setProperty('--dy', Math.sin(a) * d + 'px');
+      node.style.setProperty('--rot', (Math.random() * 360 - 180) + 'deg');
+      fx.appendChild(node);
+      (function (nd) { setTimeout(function () { nd.remove(); }, 1200); })(node);
+    }
+  }
+
+  // ---------- naming game ----------
+  var QUIZ_LEN = 6;
+  function startQuiz() { quiz = { done: 0, last: null }; nextQuestion(); show('quiz'); }
+  function nextQuestion() {
+    var pool = ORDER.filter(function (t) { return t !== quiz.last; });
+    quiz.target = pick(pool); quiz.last = quiz.target; quiz.lock = false;
+    var others = shuffle(ORDER.filter(function (t) { return t !== quiz.target; })).slice(0, 2);
+    var opts = shuffle([quiz.target].concat(others));
+    $('ask').innerHTML = 'Where is the <span>' + INFO[quiz.target].name.toLowerCase() + '</span>?';
+    $('choices').innerHTML = opts.map(function (t) {
+      return '<button class="choice" data-choice="' + t + '" aria-label="' + INFO[t].name + '"><div>' + art(t) + '</div></button>';
+    }).join('');
+    var d = '';
+    for (var i = 0; i < QUIZ_LEN; i++) d += i < quiz.done ? star() : starOff();
+    $('quizDots').innerHTML = d;
+    speak('Where is the ' + INFO[quiz.target].name + '?');
+  }
+  function tapChoice(btn) {
+    if (!quiz || quiz.lock) return;
+    var t = btn.dataset.choice;
+    if (t !== quiz.target) { btn.classList.add('no'); sfx.no(); speak('That is the ' + INFO[t].name + '.'); return; }
+    quiz.lock = true; quiz.done++;
+    btn.classList.add('yes'); sfx.yum(); burst(btn, 8);
+    var d = '';
+    for (var i = 0; i < QUIZ_LEN; i++) d += i < quiz.done ? star() : starOff();
+    $('quizDots').innerHTML = d;
+    if (quiz.done >= QUIZ_LEN) {
+      speak('Yes! The ' + INFO[t].name + '! You know them all!');
+      setTimeout(function () { sfx.win(); burst($('choices'), 30); }, 500);
+      setTimeout(renderHome, 2600);
+    } else {
+      speak('Yes! The ' + INFO[t].name + '!');
+      setTimeout(nextQuestion, 1500);
+    }
+  }
+
+  // ---------- grown-up cheat sheet ----------
+  function renderSheet() {
+    $('sheet').innerHTML = ORDER.map(function (t) {
+      var n = 5, pos = t === 'pawn' ? 17 : 12, lv = { n: n, rocks: new Set(), treats: new Set() };
+      var ms = moves(t, pos, lv), cells = '';
+      for (var k = 0; k < 25; k++) {
+        var cls = (Math.floor(k / n) + k % n) % 2 ? 'dk' : '';
+        if (k === pos) cls += ' p'; else if (ms.indexOf(k) >= 0) cls += ' m';
+        else if (t === 'pawn' && (k === 11 || k === 13)) cls += ' x';
+        cells += '<i class="' + cls + '"></i>';
+      }
+      return '<div class="rowp"><div class="art">' + art(t) + '</div><div><strong>' + INFO[t].name + '</strong><span>' +
+        'The ' + INFO[t].name.toLowerCase() + ' ' + INFO[t].tip + (t === 'pawn' ? ' (Rings show where it takes. In real chess its very first step may be two squares.)' : '') +
+        '</span></div><div class="mini" role="img" aria-label="Where the ' + INFO[t].name.toLowerCase() + ' can move">' + cells + '</div></div>';
+    }).join('');
+  }
+
+  // ---------- wiring ----------
+  function start(data) {
+    load();
+    if (data && data.stars) { S.stars = data.stars; S.muted = !!data.muted; }
+    document.querySelectorAll('[data-home]').forEach(function (b) { b.innerHTML = ICON.home; });
+    $('introGo').innerHTML = ICON.play;
+    $('winNext').innerHTML = ICON.play;
+    $('winAgain').innerHTML = ICON.again;
+    $('sayAgain').innerHTML = ICON.say;
+    $('quizSay').innerHTML = ICON.say;
+    $('trio').innerHTML = ['knight', 'queen', 'rook'].map(function (t) { return '<div>' + art(t) + '</div>'; }).join('');
+    renderSheet();
+    renderHome();
+
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('button'); if (!el) return;
+      audio();
+      if (el.hasAttribute('data-home')) { try { speechSynthesis.cancel(); } catch (x) {} L = null; quiz = null; return renderHome(); }
+      if (el.dataset.piece) return openIntro(el.dataset.piece);
+      if (el.dataset.k !== undefined) return tapCell(+el.dataset.k);
+      if (el.dataset.choice) return tapChoice(el);
+      switch (el.id) {
+        case 'mute': S.muted = !S.muted; save(); if (S.muted) { try { speechSynthesis.cancel(); } catch (x) {} } else { sfx.yum(); } $('mute').innerHTML = S.muted ? ICON.mute : ICON.say; break;
+        case 'introGo': startLevel(); speak(cur.type === 'pawn' ? 'Walk to the top!' : 'Catch the stars!'); break;
+        case 'sayAgain': speak(INFO[cur.type].say); break;
+        case 'winAgain': startLevel(); break;
+        case 'winNext':
+          if (cur.stage < 2) { cur.stage++; startLevel(); }
+          else {
+            var nx = ORDER[ORDER.indexOf(cur.type) + 1];
+            if (nx) openIntro(nx); else renderHome();
+          }
+          break;
+        case 'quizBtn': startQuiz(); break;
+        case 'quizSay': if (quiz) speak('Where is the ' + INFO[quiz.target].name + '?'); break;
+        case 'guideBtn': show('guide'); $('guide').scrollTop = 0; break;
+      }
+    });
+  }
+
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { stars: S.stars, muted: S.muted }; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
